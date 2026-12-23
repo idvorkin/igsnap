@@ -11,7 +11,8 @@ final class OverlayView: NSView, NSTextFieldDelegate {
 
     var onCopy: (CGImage, CGFloat) -> Void = { _, _ in }
     var onCancel: () -> Void = {}
-    /// A selection started here: the other displays drop theirs.
+    /// A selection started here (a drag, or a click that took a window): the other displays drop theirs. A click that
+    /// selects nothing is not one, so it can't wipe their annotations.
     var onBegin: () -> Void = {}
 
     private(set) var selection: CGRect?
@@ -193,7 +194,6 @@ final class OverlayView: NSView, NSTextFieldDelegate {
                 drag = .selecting(from: p)
             }
         } else {
-            onBegin()
             drag = .selecting(from: p)
         }
     }
@@ -204,7 +204,10 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         case .selecting(let from):
             // A few points of slack, so a shaky click still picks the window under it.
             guard moved || abs(p.x - from.x) + abs(p.y - from.y) > 4 else { return }
-            if !moved { annotations = [] }
+            if !moved {
+                annotations = []
+                onBegin()
+            }
             moved = true
             selection = spanning(from: from, to: p)
         case .resizing(let handle, let original):
@@ -225,7 +228,10 @@ final class OverlayView: NSView, NSTextFieldDelegate {
     }
 
     override func mouseUp(with event: NSEvent) {
-        if case .selecting = drag, !moved, selection == nil { selection = hover }
+        if case .selecting = drag, !moved, selection == nil, let hover {
+            selection = hover
+            onBegin()
+        }
         if let s = selection, s.width < 3 || s.height < 3 { selection = nil }
         if let draft { annotations.append(draft) }
         (draft, drag) = (nil, nil)

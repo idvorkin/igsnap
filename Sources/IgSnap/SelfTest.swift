@@ -84,6 +84,28 @@ func selfTest() -> Bool {
     check(view.selection == CGRect(x: 200, y: 100, width: 500, height: 450), "dragging a corner handle resizes")
     drag(view, window, from: CGPoint(x: 700, y: 550), to: CGPoint(x: 600, y: 500))
 
+    print("two displays")
+    let (other, otherWindow) = makeView()
+    drag(other, otherWindow, from: CGPoint(x: 100, y: 100), to: CGPoint(x: 300, y: 300))
+    let annotation = Annotation(.arrow(from: CGPoint(x: 120, y: 120), to: CGPoint(x: 200, y: 200)), color: .red)
+    other.add(annotation)
+    let (second, secondWindow) = makeView()
+    second.onBegin = { other.reset() }
+    second.mouseMoved(with: mouse(.mouseMoved, 750, 550, in: secondWindow))
+    second.mouseDown(with: mouse(.leftMouseDown, 750, 550, in: secondWindow))
+    second.mouseUp(with: mouse(.leftMouseUp, 750, 550, in: secondWindow))
+    check(other.annotations == [annotation], "a click that selects nothing keeps the other display's annotations")
+    check(other.selection != nil, "and its selection")
+    second.mouseMoved(with: mouse(.mouseMoved, 150, 150, in: secondWindow))
+    second.mouseDown(with: mouse(.leftMouseDown, 150, 150, in: secondWindow))
+    second.mouseUp(with: mouse(.leftMouseUp, 150, 150, in: secondWindow))
+    check(second.selection == front && other.selection == nil, "a click that takes a window drops the other display's")
+    drag(other, otherWindow, from: CGPoint(x: 100, y: 100), to: CGPoint(x: 300, y: 300))
+    let (third, thirdWindow) = makeView()
+    third.onBegin = { other.reset() }
+    drag(third, thirdWindow, from: CGPoint(x: 400, y: 400), to: CGPoint(x: 500, y: 500))
+    check(third.selection != nil && other.selection == nil, "and so does a dragged region")
+
     print("annotate")
     drag(view, window, from: CGPoint(x: 250, y: 150), to: CGPoint(x: 350, y: 250))
     check(
